@@ -131,6 +131,21 @@ Db::table('users')->whereOr('nickname', 'LIKE', '%张%')->select();
 Db::table('users')->whereIn('id', [1, 2, 3])->select();
 Db::table('users')->whereNotIn('id', [1, 2])->select();
 
+// OR IN / OR NOT IN（多集合取并集）
+// 等价于 whereIn('id', [1,2], 'OR') 与 whereOr('id', 'in', [1,2])
+Db::table('posts')->whereIn('id', [1, 2])->whereOrIn('category_id', [3, 4])->select();
+Db::table('posts')->where('status', 0)->whereOrNotIn('id', [1, 2])->select();
+
+// ⚠️ 与 AND 过滤组合时务必用闭包分组，否则 OR 会绕过前置过滤
+//   未分组: WHERE status = 1 OR id IN (3)        → id=3 即使 status=0 也命中
+//   分组后: WHERE status = 1 AND (id IN (1,2) OR category_id IN (3,4))
+Db::table('posts')
+    ->where('status', 1)
+    ->where(function ($q) {
+        $q->whereIn('id', [1, 2])->whereOrIn('category_id', [3, 4]);
+    })
+    ->select();
+
 // 区间查询
 Db::table('users')->whereBetween('age', 18, 30)->select();
 Db::table('orders')->whereBetweenTime('create_time', '2024-01-01', '2024-01-31')->select();
