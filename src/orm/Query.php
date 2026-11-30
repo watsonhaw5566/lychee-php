@@ -17,7 +17,8 @@ use Throwable;
  * 查询构造器。
  *
  * 对齐 ThinkPHP Query 的常用链式 API：
- * where / whereIn / whereNull / whereNotNull / whereLike / whereOrLike /
+ * where / whereIn / whereOrIn / whereNotIn / whereOrNotIn /
+ * whereNull / whereNotNull / whereLike / whereOrLike /
  * whereNotLike / whereOrNotLike / whereBetween /
  * whereBetweenTime / whereRaw / whereOr（含闭包嵌套）；
  * field / order / limit / page / group / having / join；
@@ -319,6 +320,31 @@ class Query
         ];
 
         return $this;
+    }
+
+    /**
+     * OR IN 条件。
+     *
+     * 等价于 whereIn($field, $values, 'OR') 与 whereOr($field, 'in', $values)。
+     * 与 whereOrLike 同属 OR 糖方法，注意 OR 会与同级 AND 条件线性拼接，
+     * 若需保留前置过滤（如租户/状态隔离）请用闭包分组：
+     *   ->where('tenant_id', $tid)->where(fn ($q) => $q->whereIn(...)->whereOrIn(...))
+     *
+     * @param array<int, mixed> $values
+     */
+    public function whereOrIn(string $field, array $values): static
+    {
+        return $this->whereIn($field, $values, 'OR');
+    }
+
+    /**
+     * OR NOT IN 条件，等价于 whereNotIn($field, $values, 'OR')。
+     *
+     * @param array<int, mixed> $values
+     */
+    public function whereOrNotIn(string $field, array $values): static
+    {
+        return $this->whereNotIn($field, $values, 'OR');
     }
 
     public function whereNull(string $field): static

@@ -57,6 +57,8 @@ use UnitEnum;
  * @method static Query whereOr(string|array|Closure|Raw $field, mixed $op = null, mixed $value = null)
  * @method static Query whereIn(string $field, array $values)
  * @method static Query whereNotIn(string $field, array $values)
+ * @method static Query whereOrIn(string $field, array $values)
+ * @method static Query whereOrNotIn(string $field, array $values)
  * @method static Query whereNull(string $field)
  * @method static Query whereNotNull(string $field)
  * @method static Query whereLike(string $field, string $value)
