@@ -101,4 +101,17 @@ class ConnectionManager
     {
         return $this->connections;
     }
+
+    /**
+     * 清空所有已建立连接的表字段缓存。
+     *
+     * 迁移或表结构变更后，常驻进程（queue:work 等）可调用本方法刷新缓存，
+     * 无需重启进程。
+     */
+    public function clearAllFieldsCache(): void
+    {
+        foreach ($this->connections as $connection) {
+            $connection->clearFieldsCache();
+        }
+    }
 }

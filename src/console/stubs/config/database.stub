@@ -26,8 +26,10 @@ return [
             'break_reconnect' => false,
             // 监听 SQL
             'trigger_sql'     => env('APP_DEBUG', false),
-            // 开启字段缓存
-            'fields_cache'    => false,
+            // 是否开启表字段缓存（默认 true）
+            // true：单次请求/进程内每张表结构只查询一次，避免重复 SHOW FULL COLUMNS
+            // false：每次都直查数据库；同进程内频繁 DDL 后需立即读新结构时可关闭
+            'fields_cache'    => true,
         ],
 
         'sqlite' => [

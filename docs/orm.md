@@ -65,6 +65,7 @@ return [
 | `break_reconnect` | connections 内 | `false` | 断线重连开关，常驻进程建议开启 |
 | `trigger_sql` | connections 内 | `true` | SQL 监听开关，开启后 SQL 输出到日志 |
 | `fields_strict` | connections 内 | `true` | 字段严格检查（由 Model 的字段白名单自动约束） |
+| `fields_cache` | connections 内 | `true` | 表字段结构缓存开关，开启后单次请求/进程内每张表只查一次，避免重复 `SHOW FULL COLUMNS` |
 | `auto_timestamp` | 顶层 | `true` | 模型自动写入创建/更新时间 |
 | `datetime_format` | 顶层 | `Y-m-d H:i:s` | 时间字段读取格式 |
 | `datetime_field` | 顶层 | `''` | 全局时间字段名，格式 `create_time,update_time` |
@@ -702,7 +703,56 @@ class Order extends Model
 
 #### 缓存机制
 
-字段类型推导结果会被缓存，避免重复查询数据库表结构。缓存键格式为 `connection:table:field`，存储在静态属性 `$typeInferenceCache` 中，整个应用生命周期有效。
+为避免重复查询数据库表结构，ORM 内置两层缓存，均随 PHP 进程销毁，普通 Web 请求无需手动管理：
+
+**1. 字段类型推导缓存（`Model::$typeInferenceCache`）**
+
+字段类型推导结果按 `connection:table:field` 缓存，存储在静态属性 `$typeInferenceCache` 中，整个应用生命周期有效。同一个字段的类型只会推导一次。
+
+**2. 表字段元信息缓存（`Connection::$fieldsCache`）**
+
+`Connection::getFields()` 在单次请求 / 进程内缓存每张表的字段元信息（即 `SHOW FULL COLUMNS` 的结果）。缓存为**实例级**——每个连接实例独立持有一份，按表名做键，天然按连接隔离，不会出现多连接同名表互相串数据的问题。
+
+> 两层缓存配合：未显式声明 `#[Column]` 时，`Model::inferFieldType()` 每推导一个新字段都需要读取整张表结构；有了 `Connection` 层的表结构缓存后，同一张表无论推导多少个字段，都只执行**一次** `SHOW FULL COLUMNS`，在远程高延迟数据库下效果明显。
+
+##### 何时需要手动清理缓存
+
+缓存随进程销毁，PHP-FPM 这类短生命周期进程无需关心。仅以下场景需要手动刷新：
+
+- **常驻进程**（`queue:work`、Swoole / Workerman 等）中表结构发生变更（如线上执行了 `ALTER TABLE` 或迁移），缓存会陈旧直到进程重启；
+- 同一进程内先读取了表结构、又通过迁移修改了表结构，随后需要立即读取新结构。
+
+```php
+use Lychee\orm\facade\Db;
+
+// 清空默认连接某张表的缓存
+Db::connect()->clearFieldsCache('users');
+
+// 清空默认连接所有表的缓存
+Db::connect()->clearFieldsCache();
+
+// 清空所有已建立连接的表字段缓存（常驻进程在迁移后统一刷新推荐用这个）
+Db::getManager()->clearAllFieldsCache();
+```
+
+> - `Connection::clearFieldsCache(?string $table = null)`：传表名只清该表，传 `null`（默认）清当前连接全部表。
+> - `ConnectionManager::clearAllFieldsCache()`：遍历所有已建立的连接逐一清理，适合作为常驻进程的统一刷新入口。
+
+##### 关闭字段缓存
+
+表字段缓存默认开启（`fields_cache` 默认 `true`），绝大多数场景无需关闭。仅当同一进程内需频繁执行 DDL 并立即读取新表结构时，可在对应连接配置中关闭：
+
+```php
+// config/database.php
+'connections' => [
+    'mysql' => [
+        // ...
+        'fields_cache' => false,  // 每次 getFields 都直查数据库，不缓存
+    ],
+],
+```
+
+> 关闭后 `getFields()` 每次都会执行 `SHOW FULL COLUMNS`，性能开销明显，仅建议在上述特殊场景使用。常驻进程的表结构陈旧问题请优先用 `clearAllFieldsCache()` 刷新，而非关闭缓存。
 
 #### 多数据库支持
 
