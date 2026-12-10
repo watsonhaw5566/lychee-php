@@ -36,7 +36,7 @@ return [
             // 监听 SQL
             'trigger_sql'     => true,
             // 开启字段缓存
-            'fields_cache'    => false,
+            'fields_cache'    => true,
         ],
     ],
 ];

@@ -28,6 +28,17 @@ class Connection
 
     protected bool $breakReconnect = false;
 
+    /**
+     * 表字段元信息进程内缓存，键为表名。
+     *
+     * 实例级缓存：每个 Connection 实例对应一个数据库连接，天然按连接隔离，
+     * 避免多连接同名表互相串数据。单次请求/进程内每张表结构只查询一次；
+     * 表结构变更后可调用 {@see clearFieldsCache()} 刷新。
+     *
+     * @var array<string, array<string, array{name:string, type:string, notnull:bool, default:mixed, primary:bool, autoinc:bool}>>
+     */
+    private array $fieldsCache = [];
+
     /** 已识别为「连接断开」的驱动错误关键字 */
     protected array $breakMatchStr = [
         'server has gone away',
@@ -274,11 +285,53 @@ class Connection
     }
 
     /**
-     * 获取数据表字段元信息。
+     * 获取数据表字段元信息（带进程内缓存）。
+     *
+     * 同一连接下每张表的结构在单次请求/进程内只查询一次，避免
+     * {@see \Lychee\orm\Model::inferFieldType()} 按字段逐个推导时
+     * 反复执行 SHOW FULL COLUMNS。缓存随 PHP 进程销毁；表结构变更后
+     * 可调用 {@see clearFieldsCache()} 刷新。
+     *
+     * 通过连接配置 `fields_cache`（默认 true）控制是否开启；设为 false
+     * 时每次都直查数据库，不写缓存。
      *
      * @return array<string, array{name:string, type:string, notnull:bool, default:mixed, primary:bool, autoinc:bool}>
      */
     public function getFields(string $table): array
+    {
+        if (!$this->getConfig('fields_cache', true)) {
+            return $this->fetchFields($table);
+        }
+
+        if (isset($this->fieldsCache[$table])) {
+            return $this->fieldsCache[$table];
+        }
+
+        return $this->fieldsCache[$table] = $this->fetchFields($table);
+    }
+
+    /**
+     * 清空表字段缓存（迁移等表结构变更后调用）。
+     *
+     * @param string|null $table 表名；传 null 时清空当前连接所有表的缓存
+     */
+    public function clearFieldsCache(?string $table = null): void
+    {
+        if ($table === null) {
+            $this->fieldsCache = [];
+
+            return;
+        }
+
+        unset($this->fieldsCache[$table]);
+    }
+
+    /**
+     * 实际从数据库读取表字段元信息。
+     *
+     * @return array<string, array{name:string, type:string, notnull:bool, default:mixed, primary:bool, autoinc:bool}>
+     */
+    private function fetchFields(string $table): array
     {
         $type = strtolower((string) $this->getConfig('type', 'mysql'));
 
