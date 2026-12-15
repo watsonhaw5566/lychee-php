@@ -20,6 +20,15 @@ abstract class Controller
     protected Container $app;
     protected Request $request;
 
+    /**
+     * 分页每页条数上限（含）。
+     *
+     * 默认 200，避免前端传入过大 pageSize 一次性拉取过多数据拖垮数据库；
+     * 确需更大单页的控制器（如导出、过磅列表）可在子类覆盖此属性放宽，
+     * 该值会同时透传给 ORM 分页器，保证上下层上限一致。
+     */
+    protected int $maxPageSize = 200;
+
     final public function __construct(Container $container)
     {
         $this->app     = $container;
@@ -90,7 +99,7 @@ abstract class Controller
      *
      * @param mixed       $items      查询构建器、模型或当页数据数组
      * @param int|null    $page       当前页码；null 时从 Request 读取
-     * @param int|null    $pageSize   每页条数；null 时从 Request 读取（自动限制在 1~200）
+     * @param int|null    $pageSize   每页条数；null 时从 Request 读取（自动限制在 1~maxPageSize，默认 200，可覆盖 $maxPageSize 属性调整）
      * @param string      $message    提示信息
      * @param int         $httpStatus HTTP 状态码
      */
@@ -111,12 +120,13 @@ abstract class Controller
         }
 
         $page     = max(1, $page);
-        $pageSize = max(1, min(200, $pageSize));
+        $pageSize = max(1, min($this->maxPageSize, $pageSize));
 
         // 如果传入的是查询构建器对象
         if ($items instanceof Query || $items instanceof Model) {
-            $query  = $items instanceof Model ? $items->db() : $items;
-            $result = $query->paginate($page, $pageSize);
+            $query = $items instanceof Model ? $items->db() : $items;
+            // 透传本控制器的上限，避免 ORM 分页器再次截断到默认 200
+            $result = $query->paginate($page, $pageSize, maxPageSize: $this->maxPageSize);
 
             $total = $result->total();
             $list  = $result->list();

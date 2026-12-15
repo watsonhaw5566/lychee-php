@@ -554,13 +554,14 @@ class Collection implements ArrayAccess, IteratorAggregate, Countable, JsonSeria
      *
      * 常用于统计结果集等已在内存中的数据分页。
      *
-     * @param int $page     当前页码（最小 1）
-     * @param int $pageSize 每页条数（自动限制在 1~200）
+     * @param int $page        当前页码（最小 1）
+     * @param int $pageSize    每页条数（自动限制在 1~maxPageSize）
+     * @param int $maxPageSize 每页条数上限（含），默认 200
      */
-    public function paginate(int $page = 1, int $pageSize = 15): Paginator
+    public function paginate(int $page = 1, int $pageSize = 15, int $maxPageSize = 200): Paginator
     {
         $page     = max(1, $page);
-        $pageSize = max(1, min(200, $pageSize));
+        $pageSize = max(1, min($maxPageSize, $pageSize));
 
         $total  = count($this->items);
         $offset = max(0, ($page - 1) * $pageSize);

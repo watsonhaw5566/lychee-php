@@ -419,6 +419,7 @@ class UploadController extends Controller
 | --- | --- |
 | `$this->app` | 容器实例 |
 | `$this->request` | 请求实例 |
+| `$this->maxPageSize` | 分页每页条数上限，默认 200，子类可覆盖放宽（如导出、大列表一次拉更多） |
 | `initialize()` | 初始化钩子，在中间件之后、方法调用前执行 |
 | `json($data, $status, $headers)` | 全局助手，组装任意结构的 JSON 响应 |
 | `$this->paginate($items, $page, $pageSize, $message, $httpStatus)` | 分页 JSON 响应 |
@@ -436,7 +437,7 @@ class UploadController extends Controller
 protected function paginate(
     mixed  $items = [],       // Query、Model 或当页数据数组
     ?int   $page = null,      // 当前页码；null 时自动从 Request 读取（?page= / ?current=）
-    ?int   $pageSize = null,  // 每页条数；null 时自动从 Request 读取（?pageSize= / ?limit=），限制在 1~200
+    ?int   $pageSize = null,  // 每页条数；null 时自动从 Request 读取（?pageSize= / ?limit=），限制在 1~maxPageSize
     string $message = 'success',
     int    $httpStatus = 200,
 ): JsonResponse
@@ -444,6 +445,27 @@ protected function paginate(
 
 `$page` / `$pageSize` 传 `null`（默认值）时会自动从当前 Request 读取，便于一行完成分页。
 手动传值时则以传入值为准。
+
+`pageSize` 默认被限制在 `1~200`，避免前端传入过大值一次性拉取过多数据拖垮数据库。
+若某个接口确实需要更大单页（如导出场景一次拉更多条），在控制器中覆盖
+`protected int $maxPageSize` 即可，该值会同时作用于控制器层与底层 ORM 分页器，不会被二次截断：
+
+```php
+use Lychee\http\Controller;
+use Lychee\http\JsonResponse;
+
+class OrderController extends Controller
+{
+    /** 允许单页最多 800 条 */
+    protected int $maxPageSize = 800;
+
+    public function list(): JsonResponse
+    {
+        // ?pageSize=800 会被正常接受，不再被基类硬编码的 200 截断
+        return $this->paginate(Order::where('status', 1));
+    }
+}
+```
 
 传入 `Query` / `Model` 时，框架会先执行 `count()` 统计总数，再查询当前页数据；
 传入数组时数组原样作为当页数据，`total` 为 0。非数组（如 `null`、字符串）会被归一为空数组。

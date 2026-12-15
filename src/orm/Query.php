@@ -1124,14 +1124,15 @@ class Query
      * Paginator 通过语义化方法访问数据（$paginator->items() / ->total() / ->isEmpty() 等），
      * 无需每次手写 ->all()。
      *
-     * @param int  $page     当前页码（最小 1）
-     * @param int  $pageSize 每页条数（自动限制在 1~200）
-     * @param bool $simple   true 时不统计 total（返回 0），仅取当前页
+     * @param int  $page        当前页码（最小 1）
+     * @param int  $pageSize    每页条数（自动限制在 1~maxPageSize）
+     * @param bool $simple      true 时不统计 total（返回 0），仅取当前页
+     * @param int  $maxPageSize 每页条数上限（含），默认 200；上层（如 Controller）可透传更大值放宽
      */
-    public function paginate(int $page = 1, int $pageSize = 15, bool $simple = false): Paginator
+    public function paginate(int $page = 1, int $pageSize = 15, bool $simple = false, int $maxPageSize = 200): Paginator
     {
         $page     = max(1, $page);
-        $pageSize = max(1, min(200, $pageSize));
+        $pageSize = max(1, min($maxPageSize, $pageSize));
 
         $total = 0;
         if (!$simple) {

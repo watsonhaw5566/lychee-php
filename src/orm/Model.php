@@ -102,7 +102,7 @@ use UnitEnum;
  * @method static Collection|array select()
  * @method static mixed value(string $field)
  * @method static array column(string $field, ?string $key = null)
- * @method static Paginator paginate(int $page = 1, int $pageSize = 15, bool $simple = false)
+ * @method static Paginator paginate(int $page = 1, int $pageSize = 15, bool $simple = false, int $maxPageSize = 200)
  * @method static bool chunk(int $size, callable $callback)
  * @method static bool chunkById(int $size, callable $callback, ?string $column = null)
  * @method static \Generator cursor()
