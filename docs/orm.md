@@ -237,6 +237,9 @@ json_encode($paginator);
 // 简单分页（不统计 total，性能更优）
 Db::table('users')->paginate(2, 20, simple: true);
 
+// 放宽每页条数上限（默认 200），导出 / 大列表场景可传更大值
+Db::table('users')->paginate(1, 800, maxPageSize: 800);
+
 // 分批处理（避免一次性加载大量数据）
 Db::table('orders')->where('status', 1)->chunk(500, function ($orders) {
     foreach ($orders as $order) {
